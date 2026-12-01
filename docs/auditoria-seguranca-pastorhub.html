@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Auditoria de Segurança — PastorHub</title>
+<style>
+  :root {
+    --navy: #002645;
+    --blue: #3261ab;
+    --lime: #95c121;
+    --ink: #1a1a1f;
+    --muted: #5b6675;
+    --line: #dbe3ec;
+    --soft: #f4f7fb;
+    --crit: #b0173a;
+    --crit-bg: #fdecef;
+    --high: #c25a00;
+    --high-bg: #fff3e6;
+    --med: #8a6d00;
+    --med-bg: #fff9e0;
+    --low: #2c6e49;
+    --low-bg: #eaf6ef;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    font-size: 10.2pt;
+    line-height: 1.55;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  @page {
+    size: A4;
+    margin: 17mm 16mm 18mm;
+    @bottom-center {
+      content: "PastorHub · Auditoria de Segurança · página " counter(page) " de " counter(pages);
+      font-size: 8pt;
+      color: #7b8794;
+    }
+  }
+  h1, h2, h3, h4 { color: var(--navy); line-height: 1.25; }
+  h1 { font-size: 22pt; margin: 0 0 6pt; }
+  h2 {
+    font-size: 15pt; margin: 22pt 0 8pt;
+    padding-bottom: 4pt;
+    border-bottom: 2pt solid var(--lime);
+  }
+  h3 { font-size: 11.4pt; margin: 16pt 0 5pt; }
+  h4 { font-size: 10.4pt; margin: 12pt 0 4pt; }
+  p { margin: 0 0 7pt; text-align: justify; }
+  ul, ol { margin: 0 0 8pt 16pt; padding: 0; }
+  li { margin: 0 0 4pt; }
+  code {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    font-size: 8.6pt;
+    background: var(--soft);
+    border: 0.5pt solid var(--line);
+    border-radius: 2pt;
+    padding: 0.5pt 3pt;
+  }
+  pre {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    font-size: 8.2pt;
+    line-height: 1.45;
+    background: #0f2033;
+    color: #dbe7f5;
+    padding: 8pt 10pt;
+    border-radius: 4pt;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    margin: 4pt 0 9pt;
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 5pt 0 10pt; font-size: 9.2pt; }
+  th, td { border: 0.5pt solid var(--line); padding: 5pt 6pt; vertical-align: top; text-align: left; }
+  th { background: var(--soft); color: var(--navy); font-weight: 600; }
+  tr { page-break-inside: avoid; }
+  .page-break { page-break-before: always; }
+  .avoid { page-break-inside: avoid; }
+
+  /* Capa */
+  .cover {
+    height: 257mm;
+    display: flex; flex-direction: column; justify-content: space-between;
+    page-break-after: always;
+  }
+  .cover-top { padding-top: 22mm; }
+  .cover-kicker {
+    display: inline-block;
+    font-size: 8.4pt; font-weight: 700; letter-spacing: .22em;
+    text-transform: uppercase; color: var(--navy);
+    border: 1.2pt solid var(--navy); border-radius: 999pt;
+    padding: 3pt 11pt; margin-bottom: 18pt;
+  }
+  .cover h1 { font-size: 32pt; letter-spacing: -.01em; }
+  .cover .sub { font-size: 13pt; color: var(--blue); margin-top: 4pt; }
+  .cover .rule { width: 64pt; height: 4pt; background: var(--lime); margin: 20pt 0; }
+  .cover .meta { font-size: 10pt; color: var(--muted); }
+  .cover .meta b { color: var(--navy); }
+  .cover-foot {
+    border-top: 0.8pt solid var(--line); padding-top: 9pt;
+    font-size: 8.6pt; color: var(--muted);
+  }
+  .cover-foot strong { color: var(--crit); }
+
+  /* Blocos */
+  .lead {
+    background: var(--soft);
+    border-left: 3pt solid var(--blue);
+    padding: 9pt 11pt;
+    margin: 8pt 0 14pt;
+  }
+  .lead p:last-child { margin-bottom: 0; }
+  .notice {
+    background: var(--med-bg);
+    border-left: 3pt solid var(--med);
+    padding: 8pt 11pt;
+    font-size: 9.4pt;
+    margin: 10pt 0;
+  }
+  .notice.danger { background: var(--crit-bg); border-left-color: var(--crit); }
+  .summary-grid {
+    display: flex; gap: 6pt; margin: 10pt 0 14pt;
+  }
+  .metric {
+    flex: 1; border: 0.8pt solid var(--line); border-radius: 5pt;
+    padding: 8pt 9pt; background: #fff;
+  }
+  .metric .n { font-size: 21pt; font-weight: 700; line-height: 1; }
+  .metric .l { font-size: 8pt; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-top: 3pt; }
+  .m-crit .n { color: var(--crit); }
+  .m-high .n { color: var(--high); }
+  .m-med .n { color: var(--med); }
+  .m-low .n { color: var(--low); }
+
+  .badge {
+    display: inline-block; font-size: 7.4pt; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase;
+    border-radius: 999pt; padding: 1.6pt 7pt; vertical-align: middle;
+  }
+  .b-crit { background: var(--crit-bg); color: var(--crit); border: 0.6pt solid var(--crit); }
+  .b-high { background: var(--high-bg); color: var(--high); border: 0.6pt solid var(--high); }
+  .b-med { background: var(--med-bg); color: var(--med); border: 0.6pt solid var(--med); }
+  .b-low { background: var(--low-bg); color: var(--low); border: 0.6pt solid var(--low); }
+
+  .finding {
+    border: 0.7pt solid var(--line);
+    border-radius: 5pt;
+    padding: 10pt 12pt 6pt;
+    margin: 0 0 12pt;
+    page-break-inside: avoid;
+  }
+  .finding.crit { border-left: 4pt solid var(--crit); }
+  .finding.high { border-left: 4pt solid var(--high); }
+  .finding.med  { border-left: 4pt solid var(--med); }
+  .finding.low  { border-left: 4pt solid var(--low); }
+  .finding h3 { margin: 0 0 3pt; font-size: 11pt; }
+  .finding .ref {
+    font-family: Consolas, monospace; font-size: 8.2pt; color: var(--muted);
+    margin-bottom: 6pt; overflow-wrap: anywhere;
+  }
+  .finding .lbl {
+    font-size: 8.4pt; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--blue); margin: 7pt 0 2pt;
+  }
+  .finding p { margin-bottom: 5pt; }
+  .finding pre { margin: 3pt 0 7pt; }
+
+  .toc { margin: 6pt 0 0 0; }
+  .toc li { margin-bottom: 5pt; }
+  .toc .n { color: var(--blue); font-weight: 700; display: inline-block; width: 20pt; }
+  .small { font-size: 8.8pt; color: var(--muted); }
+  .pos { color: var(--low); font-weight: 700; }
+  .neg { color: var(--crit); font-weight: 700; }
+  .footer-note { font-size: 8.4pt; color: var(--muted); margin-top: 18pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================== CAPA ============================== -->
+<section class="cover">
+  <div class="cover-top">
+    <span class="cover-kicker">Relatório confidencial de segurança</span>
+    <h1>Auditoria de Segurança<br>PastorHub</h1>
+    <p class="sub">Análise estática do aplicativo React/Supabase e da vitrine estática publicada no GitHub Pages</p>
+    <div class="rule"></div>
+    <p class="meta">
+      <b>Data:</b> 18 de novembro de 2026<br>
+      <b>Escopo:</b> repositório completo — <code>src/</code>, <code>pastorhub-static/</code>,
+      <code>supabase_schema.sql</code>, <code>android/</code>, workflows e dependências<br>
+      <b>Método:</b> revisão manual de código, análise de configuração e <code>npm audit</code><br>
+      <b>Resultado:</b> 6 falhas críticas, 7 altas, 5 médias, 3 baixas e 32 vulnerabilidades em dependências
+    </p>
+  </div>
+  <div class="cover-foot">
+    <p><strong>Documento interno.</strong> Descreve vulnerabilidades exploráveis e não deve ser publicado
+    na versão de demonstração. Distribuição restrita à equipe responsável pela correção.</p>
+    <p>Nenhum arquivo de código foi alterado durante a auditoria — exceto a sinalização de modo
+    demonstração descrita no apêndice A.</p>
+  </div>
+</section>
+
+<!-- ============================== SUMÁRIO ============================== -->
+<h2 style="margin-top:0">Sumário executivo</h2>
+
+<div class="summary-grid">
+  <div class="metric m-crit"><div class="n">6</div><div class="l">Críticas</div></div>
+  <div class="metric m-high"><div class="n">7</div><div class="l">Altas</div></div>
+  <div class="metric m-med"><div class="n">5</div><div class="l">Médias</div></div>
+  <div class="metric m-low"><div class="n">3</div><div class="l">Baixas</div></div>
+  <div class="metric"><div class="n" style="color:var(--navy)">32</div><div class="l">CVEs em deps.</div></div>
+</div>
+
+<div class="lead">
+  <p><b>Conclusão.</b> O PastorHub tem uma base funcional sólida e uma decisão acertada de proteger os
+  dados no Supabase com Row Level Security. O problema central é outro: a <b>autenticação da versão
+  estática é inteiramente simulada</b> e a <b>autorização administrativa roda no navegador</b>. Como
+  essa versão é a que está publicada no GitHub Pages, hoje qualquer visitante acessa o app, o painel
+  administrativo e os dados de demonstração sem credencial alguma.</p>
+  <p>Enquanto o objetivo for demonstrar funcionalidades, o risco principal é reputacional e de
+  privacidade (alguém inserir dados reais), não de vazamento de produção. Ainda assim, as chaves de
+  IA e de pagamento ficam no <code>localStorage</code> e podem ser exfiltradas por XSS — e o próprio
+  código tem sinks de XSS armazenado.</p>
+</div>
+
+<h3>Matriz de risco</h3>
+<table>
+  <tr><th style="width:26%">Área</th><th style="width:14%">Severidade</th><th>Resumo</th></tr>
+  <tr><td>Autenticação (app estático)</td><td><span class="badge b-crit">Crítica</span></td><td>Senha ignorada; login Google e modo offline simulados.</td></tr>
+  <tr><td>Painel administrativo</td><td><span class="badge b-crit">Crítica</span></td><td>Credenciais fixas no JS, botões de acesso rápido e autorização que libera sem sessão.</td></tr>
+  <tr><td>Segredos no cliente</td><td><span class="badge b-crit">Crítica</span></td><td>Chaves de LLM e credenciais de gateway/Pix em <code>localStorage</code> e chamadas diretas do navegador.</td></tr>
+  <tr><td>XSS / injeção de HTML</td><td><span class="badge b-crit">Crítica</span></td><td>Conteúdo de sermão renderizado sem sanitização e interpolação crua na geração de PDF.</td></tr>
+  <tr><td>Injeção PostgREST</td><td><span class="badge b-crit">Crítica</span></td><td>Busca monta filtro <code>.or()</code> com entrada do usuário sem escape.</td></tr>
+  <tr><td>Dados sensíveis em repouso</td><td><span class="badge b-high">Alta</span></td><td>Senhas, telefone e relatórios pastorais em texto puro no navegador.</td></tr>
+  <tr><td>Edge Function</td><td><span class="badge b-high">Alta</span></td><td>CORS aberto, service role, sem limites de custo e erro do provedor devolvido ao cliente.</td></tr>
+  <tr><td>Android</td><td><span class="badge b-high">Alta</span></td><td>Backup habilitado e senha de assinatura com fallback <code>123456</code>.</td></tr>
+  <tr><td>Cabeçalhos / CSP</td><td><span class="badge b-high">Alta</span></td><td><code>unsafe-inline</code> e <code>unsafe-eval</code> anulam a proteção contra XSS.</td></tr>
+  <tr><td>Dependências</td><td><span class="badge b-high">Alta</span></td><td>4 vulnerabilidades críticas e 18 altas; versões coringa no <code>package.json</code>.</td></tr>
+</table>
+
+<h3>Sumário de achados</h3>
+<table>
+  <tr><th style="width:8%">ID</th><th style="width:52%">Achado</th><th style="width:14%">Severidade</th><th>Correção</th></tr>
+  <tr><td>C1</td><td>Login do app estático não verifica senha</td><td><span class="badge b-crit">Crítica</span></td><td>Usar Supabase Auth ou remover a tela</td></tr>
+  <tr><td>C2</td><td>Credenciais de admin fixas no código + login rápido sem senha</td><td><span class="badge b-crit">Crítica</span></td><td>Remover contas e botões; autenticar no servidor</td></tr>
+  <tr><td>C3</td><td>Autorização de admin no cliente e com falha aberta</td><td><span class="badge b-crit">Crítica</span></td><td>RLS + papel em <code>profiles</code></td></tr>
+  <tr><td>C4</td><td>Chaves de IA e de pagamento no navegador</td><td><span class="badge b-crit">Crítica</span></td><td>Mover para Edge Function/cofre</td></tr>
+  <tr><td>C5</td><td>XSS armazenado no editor e nos PDFs</td><td><span class="badge b-crit">Crítica</span></td><td>DOMPurify + escape</td></tr>
+  <tr><td>C6</td><td>Injeção de filtro PostgREST na busca</td><td><span class="badge b-crit">Crítica</span></td><td>Sanitizar a query</td></tr>
+  <tr><td>A1</td><td>Senha padrão e telefone em texto puro; UI afirma criptografia</td><td><span class="badge b-high">Alta</span></td><td>Remover senha local; corrigir texto</td></tr>
+  <tr><td>A2</td><td>Dados pastorais confidenciais sem cifra (LGPD)</td><td><span class="badge b-high">Alta</span></td><td>Cifrar em repouso e reduzir retenção</td></tr>
+  <tr><td>A3</td><td>Edge Function sem limites, CORS aberto e erro do provedor exposto</td><td><span class="badge b-high">Alta</span></td><td>CORS restrito, limites, mensagem genérica</td></tr>
+  <tr><td>A4</td><td>CSP permissiva</td><td><span class="badge b-high">Alta</span></td><td>Remover <code>unsafe-*</code>; adicionar diretivas</td></tr>
+  <tr><td>A5</td><td>Android: <code>allowBackup</code> e senha de keystore padrão</td><td><span class="badge b-high">Alta</span></td><td>Desabilitar backup; exigir segredo no build</td></tr>
+  <tr><td>A6</td><td>32 CVEs e versões coringa</td><td><span class="badge b-high">Alta</span></td><td><code>npm audit fix</code> e fixar versões</td></tr>
+  <tr><td>A7</td><td>Schema/RLS incompletos (<code>updated_at</code>, profiles, storage)</td><td><span class="badge b-high">Alta</span></td><td>Migração + políticas</td></tr>
+  <tr><td>M1</td><td>Scripts de CDN sem SRI</td><td><span class="badge b-med">Média</span></td><td><code>integrity</code> ou empacotar</td></tr>
+  <tr><td>M2</td><td>Erros crus do Supabase exibidos</td><td><span class="badge b-med">Média</span></td><td>Mensagens genéricas</td></tr>
+  <tr><td>M3</td><td>Política de senha fraca</td><td><span class="badge b-med">Média</span></td><td>Mínimo 8–12 + força</td></tr>
+  <tr><td>M4</td><td>Sem rate limiting / lockout no login</td><td><span class="badge b-med">Média</span></td><td>Supabase Auth + captcha</td></tr>
+  <tr><td>M5</td><td><code>window.open</code> sem <code>noopener</code></td><td><span class="badge b-med">Média</span></td><td><code>noopener,noreferrer</code></td></tr>
+  <tr><td>B1</td><td><code>dangerouslySetInnerHTML</code> em componente de gráfico</td><td><span class="badge b-low">Baixa</span></td><td>Manter config estática</td></tr>
+  <tr><td>B2</td><td>Enumeração de e-mail no cadastro/login</td><td><span class="badge b-low">Baixa</span></td><td>Mensagens genéricas</td></tr>
+  <tr><td>B3</td><td><code>redirectTo</code> do OAuth sem allowlist</td><td><span class="badge b-low">Baixa</span></td><td>Restringir domínios</td></tr>
+</table>
+
+<!-- ============================== ESCOPO ============================== -->
+<h2 class="page-break">1. Escopo e método</h2>
+
+<p>A auditoria cobriu os dois produtos do repositório e a infraestrutura declarada:</p>
+<ul>
+  <li><b>Aplicação React</b> (<code>src/</code>): componentes, hooks, serviços Supabase, geração de PDF, armazenamento offline e Edge Function de exemplo.</li>
+  <li><b>Vitrine estática</b> (<code>pastorhub-static/</code>): app mobile/tablet/desktop, painel administrativo, site institucional, módulos de IA, pagamentos, conselho e documentos.</li>
+  <li><b>Banco de dados</b> (<code>supabase_schema.sql</code>): tabelas, políticas de RLS e campos sensíveis.</li>
+  <li><b>Android</b> (<code>android/</code>): manifesto, permissões, backup e assinatura de release.</li>
+  <li><b>CI/CD</b> (<code>.github/workflows/</code>) e <b>dependências</b> (<code>package.json</code> + <code>npm audit</code>).</li>
+</ul>
+
+<p>Foram aplicadas técnicas de revisão manual (grep direcionado a sinks de HTML, armazenamento local,
+segredos e chamadas de rede), verificação do que é efetivamente publicado (build em <code>dist/</code> e
+<code>build/</code>) e análise automatizada de dependências. A auditoria é <b>estática</b>: não houve
+teste de intrusão dinâmico nem tentativa de exploração contra o site publicado.</p>
+
+<div class="notice">
+  <b>Premissa de interpretação.</b> A versão estática publicada no GitHub Pages é tratada como
+  <b>demonstração pública</b>, conforme orientação do responsável. Isso reduz a severidade prática de
+  alguns achados de disponibilidade e de controle de acesso, mas <b>não</b> elimina os riscos de
+  privacidade (dados reais inseridos por visitantes), de custo (chaves de LLM no cliente) e de
+  reputação (uma tela de login que não autentica).
+</div>
+
+<h2>2. Falhas críticas</h2>
+
+<div class="finding crit">
+  <h3>C1 — Login do app estático não verifica a senha</h3>
+  <div class="ref">pastorhub-static/js/app.js:223–245 · pastorhub-static/index.html:38–53</div>
+  <p>O formulário de login lê apenas o e-mail, grava-o no perfil local e entra no app. O campo
+  <code>#login-senha</code> nunca é consultado; qualquer senha — ou nenhuma — é aceita.</p>
+  <pre><code>$('#auth-login').addEventListener('submit', (e) =&gt; {
+  e.preventDefault();
+  const email = $('#login-email').value.trim();   // senha ignorada
+  Usuario.dados.email = email || Usuario.dados.email;
+  Usuario.dados.nome = Usuario.dados.nome || capitalize(email.split('@')[0]);
+  Usuario.salvar();
+  toast('Login realizado com sucesso!', 'success');
+  App.enterApp();
+});</code></pre>
+  <p>O botão “Google” (<code>Actions['auth-google']</code>, linha 247) simula o consentimento com um
+  <code>setTimeout</code> de 900 ms e chama <code>App.enterApp()</code>. O botão “Usar Modo Offline”
+  (linha 255) também entra sem autenticação.</p>
+  <div class="lbl">Impacto</div>
+  <p>Toda a barreira de entrada é decorativa. Qualquer visitante acessa sermões, atendimentos,
+  agenda, conselho (Meet AI), perfil e configurações. A tela dá uma falsa sensação de segurança e
+  pode induzir o visitante a inserir dados reais.</p>
+  <div class="lbl">Correção</div>
+  <p>Para a demonstração, assumir publicamente que o acesso é aberto e remover a tela de login (ou
+  rotulá-la como “entrar na demonstração”). Para uso real, integrar Supabase Auth
+  (<code>signInWithPassword</code>/OAuth) e derivar o usuário da sessão, nunca do formulário.</p>
+</div>
+
+<div class="finding crit">
+  <h3>C2 — Credenciais de administrador fixas no JavaScript e botões de acesso rápido</h3>
+  <div class="ref">pastorhub-static/js/admin.js:167–174, 2163–2195 · pastorhub-static/admin.html:35–39</div>
+  <p>O painel carrega uma lista de contas com senhas em texto puro no arquivo entregue ao navegador.
+  A página de login ainda expõe dois botões que chamam <code>realizarLogin(conta)</code> sem pedir
+  senha, e um botão “Continuar com Google” que apenas simula o fluxo.</p>
+  <pre><code>const CONTAS = [
+  { email: 'admin@pastorhub.app', senha: 'admin1234', nome: 'Administrador', papel: 'admin' },
+  { email: 'ana.b.rocha@email.com', senha: 'ana1234', nome: 'Ana Beatriz Rocha', papel: 'usuario' },
+  { email: 'pastorhub.oficial@gmail.com', senha: null, nome: 'PastorHub Oficial', papel: 'admin', origem: 'google' },
+];</code></pre>
+  <pre><code>&lt;button class="btn btn-outline" type="button" data-login-rapido="admin"&gt;Entrar como administrador&lt;/button&gt;
+&lt;button class="btn btn-outline" type="button" data-login-rapido="ana"&gt;Entrar como Ana (usuário comum)&lt;/button&gt;</code></pre>
+  <p>O commit <code>97e7f54</code> (“adicionar login com google e ocultar credenciais”) não removeu as
+  credenciais do HEAD, e o histórico do Git continua contendo as versões anteriores.</p>
+  <div class="lbl">Impacto</div>
+  <p>Acesso administrativo trivial. Se essas mesmas senhas forem reutilizadas em qualquer serviço real,
+  há comprometimento direto de conta. O histórico público perpetua o segredo mesmo após a remoção.</p>
+  <div class="lbl">Correção</div>
+  <p>Remover <code>CONTAS</code>, os botões de acesso rápido e o login simulado. Autenticar no Supabase
+  Auth e ler o papel de <code>profiles.role</code> sob política de RLS. Se o repositório for público,
+  <b>rotacionar</b> as senhas e limpar o histórico com <code>git filter-repo</code>.</p>
+</div>
+
+<div class="finding crit">
+  <h3>C3 — Autorização administrativa no cliente e com falha aberta</h3>
+  <div class="ref">pastorhub-static/js/admin.js:176, 1844, 2131</div>
+  <pre><code>const ehAdmin = () =&gt; !sessao.conta || sessao.conta.papel === 'admin';</code></pre>
+  <p>Sem sessão, a função retorna <code>true</code>: o estado padrão é administrador. A sessão vive em
+  uma variável JavaScript e desaparece ao recarregar a página, o que faz o painel voltar ao modo admin.
+  As seções “administrativas” são apenas escondidas no menu; o conteúdo e as ações continuam
+  acessíveis pelo console (basta alterar <code>sessao.conta.papel</code> ou chamar <code>render()</code>).</p>
+  <div class="lbl">Impacto</div>
+  <p>Controle de acesso inexistente. Usuários, planos, gateways, versículos e configurações de IA de
+  todos os perfis ficam no mesmo armazenamento local e podem ser vistos e alterados por qualquer
+  visitante.</p>
+  <div class="lbl">Correção</div>
+  <p>Toda decisão de autorização deve ocorrer no servidor (RLS), com o papel do usuário em uma tabela
+  <code>profiles</code> e políticas explícitas por operação. No cliente, apenas ocultar o que o
+  servidor já negou.</p>
+</div>
+
+<div class="finding crit">
+  <h3>C4 — Chaves de IA e credenciais de pagamento armazenadas no navegador</h3>
+  <div class="ref">pastorhub-static/js/ai.js:17–23, 231, 277 · pastorhub-static/js/admin-planos.js:18–19, 299–320, 716</div>
+  <p>As integrações salvam a chave de cada provedor em <code>localStorage</code> e chamam a API
+  diretamente do navegador — inclusive Anthropic, com o cabeçalho que libera CORS para o cliente:</p>
+  <pre><code>localStorage.setItem(chave, JSON.stringify(valor));
+
+'x-api-key': c.chave || '',
+'anthropic-version': '2023-06-01',
+'anthropic-dangerous-direct-browser-access': 'true'</code></pre>
+  <p>O módulo de planos guarda <code>chavePrivada</code> de Mercado Pago, Pagar.me, Stripe, PagSeguro e
+  Asaas, além da chave Pix, em <code>pastorhub_gateways</code> e <code>pastorhub_pix</code>.</p>
+  <div class="lbl">Impacto</div>
+  <p>Qualquer XSS (ver C5) ou acesso físico ao navegador exfiltra todas as chaves. Uma chave privada
+  de gateway permite criar cobranças, consultar transações e, dependendo do provedor, emitir
+  estornos. Chaves de LLM permitem consumo ilimitado às custas do titular.</p>
+  <div class="lbl">Correção</div>
+  <p>Nenhum segredo deve chegar ao cliente. Mover as chamadas para uma Edge Function/proxy que guarda
+  as chaves em <code>Supabase Vault</code> ou variáveis de ambiente, com limite por usuário. No modo
+  demonstração, deixar claro que as chaves digitadas ficam apenas no dispositivo e usar chaves de
+  teste/limite baixo.</p>
+</div>
+
+<div class="finding crit">
+  <h3>C5 — XSS armazenado no editor de sermões e nos documentos de impressão</h3>
+  <div class="ref">src/components/SermonEditor.tsx:60 · src/lib/pdf/printHtml.ts:17, 156–183 · src/lib/pdf/actions.ts:9–16</div>
+  <p>O conteúdo do sermão é editável como HTML bruto e renderizado sem sanitização:</p>
+  <pre><code>&lt;div className="prose ..."
+  dangerouslySetInnerHTML={{ __html: editedSermon.conteudo_html }} /&gt;</code></pre>
+  <p>Na exportação, campos como título, texto bíblico, tema e o próprio HTML entram crus em um
+  documento criado com <code>window.open('', '_blank')</code> + <code>document.write</code>, que
+  herda a origem da aplicação:</p>
+  <pre><code>&lt;title&gt;${sermon.titulo} - PastorHub&lt;/title&gt;
+&lt;h1&gt;${sermon.titulo}&lt;/h1&gt;
+&lt;div class="verse"&gt;${sermon.texto_biblico}&lt;/div&gt;
+${sermon.conteudo_html}</code></pre>
+  <div class="lbl">Impacto</div>
+  <p>Um sermão importado, gerado por IA ou editado por outra pessoa executa script na origem do app.
+  O atacante lê <code>localStorage</code> (chaves de C4, senha de A1, relatórios de A2), altera dados e
+  faz requisições autenticadas em nome da vítima.</p>
+  <div class="lbl">Correção</div>
+  <p>Sanitizar com DOMPurify antes de qualquer <code>dangerouslySetInnerHTML</code>; escapar todos os
+  campos interpolados no HTML de impressão; abrir a janela com
+  <code>window.open('', '_blank', 'noopener,noreferrer')</code>; preferencialmente gerar o PDF no
+  servidor.</p>
+</div>
+
+<div class="finding crit">
+  <h3>C6 — Injeção de filtro PostgREST na busca de sermões</h3>
+  <div class="ref">src/lib/supabase/sermoes.ts:170–183</div>
+  <pre><code>.or(
+  `titulo.ilike.%${query}%,texto_biblico.ilike.%${query}%,tags.cs.{${query}}`
+)</code></pre>
+  <p>O texto digitado entra na sintaxe do PostgREST sem escape. Vírgulas adicionam condições,
+  parênteses quebram o filtro e chaves manipulam o operador de array. Dependendo das políticas, isso
+  amplia o conjunto de linhas retornadas; em qualquer caso, gera erros que revelam a estrutura.</p>
+  <div class="lbl">Impacto</div>
+  <p>Vazamento de registros fora do escopo do usuário (se alguma política for mais permissiva que o
+  esperado) e degradação da consulta. É uma falha de integridade de consulta, não apenas de UX.</p>
+  <div class="lbl">Correção</div>
+  <p>Remover <code>%</code>, <code>,</code>, <code>(</code>, <code>)</code>, <code>{</code>,
+  <code>}</code> da entrada e limitar o tamanho; ou montar a busca com chamadas <code>.ilike()</code>
+  separadas e combinadas com <code>.or()</code> de objetos suportados, sempre parametrizadas.</p>
+</div>
+
+<!-- ============================== ALTAS ============================== -->
+<h2 class="page-break">3. Falhas de severidade alta</h2>
+
+<div class="finding high">
+  <h3>A1 — Senha padrão em texto puro e promessa falsa de criptografia</h3>
+  <div class="ref">pastorhub-static/js/perfil.js:15, 107, 114</div>
+  <pre><code>senha: 'pastor123',
+telefone: '(86) 98903-8050',
+
+// Interface:
+"A senha é armazenada de forma criptografada no dispositivo e nunca é enviada para terceiros."</code></pre>
+  <p>A senha é salva sem cifra em <code>localStorage</code>; o texto da interface afirma o contrário.
+  O telefone também é um dado pessoal armazenado sem necessidade.</p>
+  <div class="lbl">Impacto</div>
+  <p>Exposição de credencial reutilizada e de dado pessoal; alegação incorreta de segurança configura
+  risco de compliance (LGPD, art. 6º e 46) e de reputação.</p>
+  <div class="lbl">Correção</div>
+  <p>Remover o campo de senha do perfil local (não há login real nessa versão), corrigir o texto e não
+  coletar telefone sem finalidade explícita.</p>
+</div>
+
+<div class="finding high">
+  <h3>A2 — Dados pastorais confidenciais sem criptografia em repouso</h3>
+  <div class="ref">pastorhub-static/js/storage.js · pastorhub-static/js/conselho.js · src/lib/offlineStorage.ts:11–80</div>
+  <p>Sermões, atendimentos, transcrições do “Meet AI”, emoções, relatórios confidenciais e a fila de
+  sincronização ficam em <code>localStorage</code> em texto puro. O relatório exportado afirma que os
+  dados são “encriptados e portáveis conforme a LGPD”, o que não corresponde ao armazenamento.</p>
+  <div class="lbl">Impacto</div>
+  <p>Qualquer XSS (C5), extensão maliciosa ou acesso ao perfil do navegador lê conteúdo pastoral
+  íntimo. Em dispositivo compartilhado, o risco é imediato.</p>
+  <div class="lbl">Correção</div>
+  <p>Cifrar em repouso com WebCrypto e chave derivada do usuário; reduzir retenção; no app React,
+  guardar offline apenas o mínimo necessário e limpar ao sair.</p>
+</div>
+
+<div class="finding high">
+  <h3>A3 — Edge Function sem limites, CORS aberto e vazamento de erro do provedor</h3>
+  <div class="ref">src/supabase/functions/generate-sermon/index.ts.example:35–49, 70, 174, 270</div>
+  <pre><code>"Access-Control-Allow-Origin": "*",
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+  global: { headers: { Authorization: authHeader } },
+});
+// ...
+details: error,
+message: error.message,</code></pre>
+  <p>A função verifica o usuário com <code>getUser()</code> (ponto positivo), mas: usa a
+  <code>service_role</code> (bypassa RLS); não limita o tamanho de <code>texto_biblico</code>,
+  <code>tema</code>, <code>observacoes</code>; não tem rate limit nem cota de custo; devolve o corpo do
+  erro do provedor ao cliente; e interpola a entrada crua no prompt (prompt injection).</p>
+  <div class="lbl">Impacto</div>
+  <p>Abuso de custo por chamadas repetidas, vazamento de detalhes internos e manipulação do conteúdo
+  gerado — que depois é renderizado sem escape (C5).</p>
+  <div class="lbl">Correção</div>
+  <p>CORS restrito à origem do app; limites de tamanho e de tokens; rate limit por usuário/IP; logar o
+  erro completo só no servidor e devolver mensagem genérica; usar cliente com o JWT do usuário quando
+  a operação não exigir service role.</p>
+</div>
+
+<div class="finding high">
+  <h3>A4 — Content-Security-Policy permissiva</h3>
+  <div class="ref">index.html:7</div>
+  <pre><code>default-src 'self'; img-src 'self' data: https:;
+style-src 'self' 'unsafe-inline';
+script-src 'self' 'unsafe-inline' 'unsafe-eval';
+connect-src 'self' https://*.supabase.co https://api.openai.com ws:;
+font-src 'self' data: https:;</code></pre>
+  <p><code>unsafe-inline</code> e <code>unsafe-eval</code> permitem exatamente o tipo de script que um
+  XSS precisa para executar. <code>ws:</code> libera WebSocket para qualquer host. Faltam
+  <code>object-src 'none'</code>, <code>base-uri 'self'</code> e <code>frame-ancestors 'none'</code>.</p>
+  <div class="lbl">Impacto</div>
+  <p>A defesa em profundidade contra C5 é anulada; clickjacking fica possível.</p>
+  <div class="lbl">Correção</div>
+  <p>Remover <code>unsafe-eval</code>; trocar o script inline de redirecionamento por arquivo externo
+  ou usar nonce/hash; restringir <code>connect-src</code> aos hosts realmente usados; adicionar as três
+  diretivas ausentes.</p>
+</div>
+
+<div class="finding high">
+  <h3>A5 — Android: backup habilitado e senha de assinatura com fallback</h3>
+  <div class="ref">android/app/src/main/AndroidManifest.xml:5 · android/app/build.gradle:28–36</div>
+  <pre><code>android:allowBackup="true"
+
+storePassword keystoreProperties['storePassword'] ?: "123456"
+keyAlias      keystoreProperties['keyAlias'] ?: "pastoral-app"
+keyPassword   keystoreProperties['keyPassword'] ?: "123456"</code></pre>
+  <p>O backup permite extrair os dados da WebView (inclusive o <code>localStorage</code> de A1/A2) via
+  <code>adb backup</code> ou nuvem. O fallback <code>123456</code> faz o build de release “funcionar”
+  silenciosamente com uma chave fraca quando o <code>keystore.properties</code> está ausente.</p>
+  <div class="lbl">Impacto</div>
+  <p>Exposição de dados sensíveis em backup e risco de assinatura indevida do APK.</p>
+  <div class="lbl">Correção</div>
+  <p><code>allowBackup="false"</code> + <code>dataExtractionRules</code>; remover os fallbacks e falhar
+  o build se as propriedades não existirem; obter a senha de um secret do CI. O keystore em si
+  <b>não</b> está versionado — ponto positivo.</p>
+</div>
+
+<div class="finding high">
+  <h3>A6 — Dependências vulneráveis e versões coringa</h3>
+  <div class="ref">package.json · npm audit</div>
+  <p>O <code>npm audit</code> reporta <b>32 vulnerabilidades</b>: 4 críticas, 18 altas, 9 moderadas e 1
+  baixa. As diretas:</p>
+  <table>
+    <tr><th>Pacote</th><th style="width:16%">Severidade</th><th>Problema</th><th style="width:14%">Correção</th></tr>
+    <tr><td><code>@capacitor/android</code> 8.0.0–8.3.4</td><td><span class="badge b-crit">Crítica</span></td><td>Conteúdo remoto carregado na origem do app via proxy HTTP interno.</td><td>≥ 8.3.5</td></tr>
+    <tr><td><code>vitest</code> ≤ 4.0.0-beta.19</td><td><span class="badge b-crit">Crítica</span></td><td>Leitura e execução arbitrária de arquivo quando a UI está aberta; <code>tinypool</code>.</td><td>atualizar</td></tr>
+    <tr><td><code>@capacitor/cli</code></td><td><span class="badge b-high">Alta</span></td><td>Vulnerabilidade transitiva em <code>tar</code>.</td><td>atualizar</td></tr>
+    <tr><td><code>vite</code> ≤ 6.4.3</td><td><span class="badge b-high">Alta</span></td><td>Middleware serve arquivos de mesmo prefixo do public dir; <code>server.fs</code> não aplicado a HTML.</td><td>≥ 6.4.4</td></tr>
+    <tr><td><code>vite-plugin-pwa</code></td><td><span class="badge b-med">Média</span></td><td><code>workbox-build</code>.</td><td>atualizar</td></tr>
+  </table>
+  <p>Além disso, <code>"@supabase/supabase-js": "*"</code>, <code>"clsx": "*"</code> e
+  <code>"tailwind-merge": "*"</code> tornam o build não reprodutível e sujeito a qualquer versão futura.</p>
+  <div class="lbl">Correção</div>
+  <p>Executar <code>npm audit fix</code>, atualizar os pacotes acima e fixar versões exatas com
+  lockfile versionado.</p>
+</div>
+
+<div class="finding high">
+  <h3>A7 — Schema e políticas de RLS incompletos</h3>
+  <div class="ref">src/lib/supabase/sermoes.ts:130 · supabase_schema.sql</div>
+  <p>O <code>update()</code> grava <code>updated_at</code>, coluna que não existe no schema — a
+  atualização falha e devolve erro. As políticas de RLS estão corretas para <code>sermoes</code>,
+  <code>atendimentos</code> e <code>agenda</code> (<code>auth.uid() = user_id</code>), mas não há
+  políticas para <code>profiles</code>, <code>storage.objects</code> e <code>notifications</code>, nem
+  um papel de administrador confiável.</p>
+  <div class="lbl">Correção</div>
+  <p>Adicionar <code>updated_at</code> com trigger; criar políticas para as tabelas restantes; mover o
+  conceito de admin para <code>profiles.role</code> verificado por política.</p>
+</div>
+
+<!-- ============================== MÉDIAS E BAIXAS ============================== -->
+<h2 class="page-break">4. Falhas de severidade média</h2>
+
+<table>
+  <tr><th style="width:8%">ID</th><th style="width:30%">Achado</th><th style="width:32%">Evidência</th><th>Correção</th></tr>
+  <tr>
+    <td>M1</td>
+    <td>Scripts de CDN sem <i>Subresource Integrity</i> (<code>pdf.js</code>, <code>tesseract.js</code>) carregados dinamicamente</td>
+    <td><code>pastorhub-static/js/ai.js</code> — cdnjs e jsDelivr</td>
+    <td>Adicionar <code>integrity</code> + <code>crossorigin</code> ou empacotar localmente</td>
+  </tr>
+  <tr>
+    <td>M2</td>
+    <td>Mensagens de erro cruas do Supabase exibidas ao usuário</td>
+    <td><code>src/components/Auth.tsx:41, 63, 79</code></td>
+    <td>Mapear para mensagens genéricas e registrar o detalhe apenas no cliente de log</td>
+  </tr>
+  <tr>
+    <td>M3</td>
+    <td>Política de senha fraca (mínimo de 6 caracteres, sem complexidade ou força)</td>
+    <td><code>src/components/Auth.tsx:247</code></td>
+    <td>Mínimo 8–12, verificação contra vazamentos e medidor de força</td>
+  </tr>
+  <tr>
+    <td>M4</td>
+    <td>Ausência de rate limiting e de bloqueio progressivo no login</td>
+    <td>app estático e configuração do Supabase Auth</td>
+    <td>Habilitar limites no Supabase Auth e captcha após tentativas falhas</td>
+  </tr>
+  <tr>
+    <td>M5</td>
+    <td>Janelas de impressão abertas sem <code>noopener</code></td>
+    <td><code>src/lib/pdf/actions.ts:9</code>; <code>conselho.js</code>; <code>sermoes.js</code></td>
+    <td><code>window.open('', '_blank', 'noopener,noreferrer')</code></td>
+  </tr>
+</table>
+
+<h2>5. Falhas de severidade baixa</h2>
+
+<table>
+  <tr><th style="width:8%">ID</th><th style="width:34%">Achado</th><th style="width:30%">Evidência</th><th>Correção</th></tr>
+  <tr>
+    <td>B1</td>
+    <td><code>dangerouslySetInnerHTML</code> em componente de gráfico — hoje recebe configuração estática</td>
+    <td><code>src/components/ui/chart.tsx:83</code></td>
+    <td>Manter a configuração estática; nunca aceitar CSS de entrada do usuário</td>
+  </tr>
+  <tr>
+    <td>B2</td>
+    <td>Enumeração de e-mails pelas mensagens distintas de cadastro e login</td>
+    <td><code>src/components/Auth.tsx</code></td>
+    <td>Padronizar respostas e mensagens</td>
+  </tr>
+  <tr>
+    <td>B3</td>
+    <td><code>redirectTo</code> do OAuth aponta para a origem sem allowlist explícita</td>
+    <td><code>src/lib/supabase/auth.ts</code></td>
+    <td>Restringir os domínios de retorno no painel do Supabase</td>
+  </tr>
+</table>
+
+<h2>6. Práticas já corretas</h2>
+<ul>
+  <li>RLS habilitado com políticas <code>auth.uid() = user_id</code> em <code>sermoes</code>, <code>atendimentos</code> e <code>agenda</code>.</li>
+  <li>Nenhuma <code>service_role</code> key presente em <code>dist/</code> ou <code>build/</code>; apenas placeholders.</li>
+  <li><code>.env.example</code> limpo e nenhum <code>.env</code> versionado.</li>
+  <li><code>release-key.keystore</code> não versionado — somente o arquivo de exemplo.</li>
+  <li>Workflows de CI e Pages com permissões mínimas (<code>contents: read</code>, <code>pages: write</code>, <code>id-token: write</code>).</li>
+  <li><code>FileProvider</code> do Android não exportado.</li>
+  <li>A Edge Function verifica o usuário autenticado antes de gerar o sermão.</li>
+</ul>
+
+<h2>7. Plano de correção priorizado</h2>
+
+<h3>P0 — imediato</h3>
+<ol>
+  <li>Remover <code>CONTAS</code>, os botões de login rápido e o login Google simulado; fazer <code>ehAdmin()</code> retornar <code>false</code> sem sessão.</li>
+  <li>Assumir a tela de login estática como demonstração ou removê-la.</li>
+  <li>Sanitizar <code>conteudo_html</code> com DOMPurify e escapar todos os campos de <code>printHtml.ts</code>.</li>
+  <li>Sanitizar a entrada de <code>searchSermoes</code>.</li>
+  <li>Tirar chaves de IA e de gateway do <code>localStorage</code>, movendo para uma função de servidor.</li>
+  <li><code>allowBackup="false"</code> e remoção das senhas de fallback do Gradle.</li>
+</ol>
+
+<h3>P1 — curto prazo</h3>
+<ol start="7">
+  <li>Endurecer a CSP (sem <code>unsafe-eval</code>, com <code>object-src</code>, <code>base-uri</code> e <code>frame-ancestors</code>).</li>
+  <li><code>npm audit fix</code>, atualização de Vite e Capacitor e fixação de versões.</li>
+  <li>Adicionar <code>updated_at</code> e as políticas de RLS faltantes; criar <code>profiles.role</code>.</li>
+  <li>CORS restrito, limites e rate limit na Edge Function; parar de devolver o erro do provedor.</li>
+  <li>Cifrar dados sensíveis em repouso e corrigir o texto de “criptografado”.</li>
+</ol>
+
+<h3>P2 — próximo ciclo</h3>
+<ol start="12">
+  <li>Rotacionar credenciais expostas e limpar o histórico do Git, se o repositório for público.</li>
+  <li>Adicionar SRI aos scripts de CDN, política de senha, rate limiting e mensagens genéricas.</li>
+</ol>
+
+<h2>8. Apêndice A — Adequação ao modo demonstração</h2>
+
+<p>Para deixar explícito o caráter de vitrine pública, foi adicionado um aviso fixo em todas as
+páginas do app estático (<code>index.html</code>, <code>tablet.html</code>, <code>desktop.html</code>,
+<code>site.html</code> e <code>admin.html</code>), por meio de <code>js/demo.js</code> e
+<code>css/demo.css</code>. O aviso:</p>
+<ul>
+  <li>informa que os dados são fictícios e o acesso é aberto;</li>
+  <li>orienta a não inserir informações reais ou sensíveis;</li>
+  <li>pode ser ocultado por sessão (volta ao recarregar em uma nova sessão);</li>
+  <li>expõe <code>window.PASTORHUB_DEMO = true</code> para que outros módulos possam se comportar como demonstração.</li>
+</ul>
+
+<p>O <code>README.md</code> e o <code>pastorhub-static/README.md</code> também passaram a declarar o
+modo demonstração. <b>Isso não corrige nenhum dos achados deste relatório</b>: é apenas sinalização.
+As correções de P0 continuam recomendadas antes de qualquer uso com dados reais.</p>
+
+<div class="notice danger">
+  <b>Recomendação de publicação.</b> Este relatório não deve ser copiado para
+  <code>pastorhub-static/</code>, pois essa pasta é publicada integralmente no GitHub Pages. Mantenha-o
+  fora do site público.
+</div>
+
+<p class="footer-note">
+  Relatório gerado em 18/11/2026 a partir da análise estática do repositório
+  <code>devjogerio/PastorHub_CadernoPastoral</code>, branch <code>main</code>, commit
+  <code>908bbf0</code>. Contagens de dependências obtidas com <code>npm audit</code> na mesma data.
+</p>
+
+</body>
+</html>

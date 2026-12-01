@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "types": ["vite/client"]
+  },
+  "include": ["src"],
+  // Edge Functions (Deno) em src/supabase usam imports https:// — ficam fora do tsc do app
+  "exclude": ["src/supabase"]
+}
